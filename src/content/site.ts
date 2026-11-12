@@ -438,8 +438,8 @@ export const projetos: Projeto[] = [
 
 export const equipe: EquipeConteudo = {
   pessoas: [
-    { nome: "Felipe Pimentel", cargo: "Sócio e Dono", imagem: "/imagens/felipe.webp" },
-    { nome: "Fábio Silveira", cargo: "Sócio e Dono", imagem: "/imagens/fabio.webp" },
+    { nome: "Felipe Pimentel", cargo: "Sócio Administrador", imagem: "/imagens/felipe.webp" },
+    { nome: "Fábio Silveira", cargo: "Sócio Administrador", imagem: "/imagens/fabio.webp" },
     { nome: "Milena Filgueira", cargo: "Supervisora Administrativa", imagem: "/imagens/milena.webp" },
   ],
 }
