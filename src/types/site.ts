@@ -79,6 +79,8 @@ export type EmailCanal = {
 
 export type SiteConfig = {
   nome: string
+  /** Domínio de produção, sem barra final. Usado nos QR Codes. */
+  url: string
   frase: string
   telefone: string
   telefoneHref: string
@@ -130,6 +132,12 @@ export type Servico = {
   inclui: string[]
   paraQuem: string
   imagem?: string
+}
+
+export type Equipamento = {
+  slug: string
+  nome: string
+  resumo: string
 }
 
 export type Diferencial = {

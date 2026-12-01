@@ -3,6 +3,7 @@ import type {
   CategoriaPost,
   Cliente,
   Diferencial,
+  Equipamento,
   EquipeConteudo,
   ExperienciaConteudo,
   HomeSection,
@@ -25,6 +26,7 @@ import type {
 
 export const siteConfig: SiteConfig = {
   nome: "Goldtech",
+  url: "https://goldtechelevadores.com.br",
   frase: "Elevando conforto e eficiência",
   telefone: "(21) 99232-8170",
   telefoneHref: "tel:+5521992328170",
@@ -234,6 +236,62 @@ export const servicos: Servico[] = [
     paraQuem: "Novos empreendimentos que precisam do elevador entregue e já acompanhado.",
   },
 ]
+
+// Catálogo de equipamentos (ainda fora do menu). Resumos provisórios.
+// O slug vira a URL do equipamento: /<slug> e /<slug>/qrcode
+export const equipamentos: Equipamento[] = [
+  {
+    slug: "alpha",
+    nome: "Alpha",
+    resumo: "Linha Alpha de elevadores Goldtech. Especificações técnicas em breve.",
+  },
+  {
+    slug: "omega",
+    nome: "Omega",
+    resumo: "Linha Omega de elevadores Goldtech. Especificações técnicas em breve.",
+  },
+  {
+    slug: "stratos",
+    nome: "Stratos",
+    resumo: "Linha Stratos de elevadores Goldtech. Especificações técnicas em breve.",
+  },
+  {
+    slug: "delta",
+    nome: "Delta",
+    resumo: "Linha Delta de elevadores Goldtech. Especificações técnicas em breve.",
+  },
+  {
+    slug: "essential",
+    nome: "Essential",
+    resumo: "Linha Essential de elevadores Goldtech. Especificações técnicas em breve.",
+  },
+  {
+    slug: "ac08-hidraulica-cabinada",
+    nome: "AC08 Hidráulica Cabinada",
+    resumo: "Plataforma hidráulica cabinada AC08. Especificações técnicas em breve.",
+  },
+  {
+    slug: "ac02-lamina-tecnica",
+    nome: "AC02 Lâmina técnica",
+    resumo: "AC02 em lâmina técnica. Especificações técnicas em breve.",
+  },
+  {
+    slug: "ac02-lamina-comercial",
+    nome: "AC02 Lâmina comercial",
+    resumo: "AC02 em lâmina comercial. Especificações técnicas em breve.",
+  },
+]
+
+/** Busca um equipamento ignorando maiúsculas/minúsculas (ex.: "/Alpha"). */
+export function encontrarEquipamento(slug: string) {
+  let alvo = slug
+  try {
+    alvo = decodeURIComponent(slug)
+  } catch {
+    // URL malformada: segue com o valor bruto
+  }
+  return equipamentos.find((item) => item.slug === alvo.toLowerCase())
+}
 
 export const diferenciais: Diferencial[] = [
   {
