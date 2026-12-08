@@ -134,10 +134,82 @@ export type Servico = {
   imagem?: string
 }
 
+export type EquipamentoImagem = {
+  src: string
+  alt: string
+}
+
+export type TituloTexto = {
+  titulo: string
+  texto: string
+}
+
+/** Uma vista pré-definida da câmera, no formato do model-viewer ("25deg 81deg"). */
+export type Vista3D = {
+  id: string
+  rotulo: string
+  /** Ângulo horizontal e vertical da câmera, ex.: "0deg 86deg". */
+  orbita: string
+}
+
+export type Cor3D = {
+  id: string
+  rotulo: string
+  hex: string
+}
+
+export type Modelo3D = {
+  /** GLB principal (equipamento isolado). */
+  src: string
+  /** GLB alternativo com o trilho (botão "Mostrar trilho"). */
+  srcTrilho?: string
+  /** Ponto para onde a câmera olha, ex.: "0m 0.55m 0.03m". */
+  alvo: string
+  /** Vista inicial e do botão "Restaurar". */
+  orbitaPadrao: string
+  /** Distância da câmera em metros, sem e com trilho. */
+  raio: number
+  raioTrilho?: number
+  vistas: Vista3D[]
+  /** Material do GLB que recebe as cores (estofado). */
+  materialTingivel?: string
+  rotuloCores?: string
+  cores?: Cor3D[]
+}
+
+export type LinhaEquipamento = {
+  nome: string
+  subtitulo?: string
+  descricao?: string
+  imagem?: EquipamentoImagem
+  itens?: TituloTexto[]
+}
+
 export type Equipamento = {
   slug: string
   nome: string
   resumo: string
+  /** Ex.: "Cadeira elevatória para escadas curvas". */
+  categoria?: string
+  /** Ex.: "Soluções em acessibilidade". */
+  segmento?: string
+  /** A primeira imagem é a capa (catálogo e compartilhamento). */
+  imagens?: EquipamentoImagem[]
+  apresentacao?: { titulo: string; paragrafos: string[] }
+  linhas?: LinhaEquipamento[]
+  motivos?: { titulo: string; paragrafos: string[] }[]
+  funcoes?: string[]
+  especificacoes?: { rotulo: string; valor: string }[]
+  trilhos?: {
+    titulo: string
+    texto: string
+    fixacoes: string[]
+    configuracoes: TituloTexto[]
+  }
+  versaoExterna?: { titulo: string; texto: string; itens: string[]; imagem?: EquipamentoImagem }
+  /** PDF do livreto (versão comprimida). */
+  livreto?: string
+  modelo3d?: Modelo3D
 }
 
 export type Diferencial = {

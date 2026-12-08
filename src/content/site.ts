@@ -23,6 +23,7 @@ import type {
   CtaConteudo,
   ContatoConteudo,
 } from "@/types/site"
+import { alpha } from "@/content/equipamentos/alpha"
 
 export const siteConfig: SiteConfig = {
   nome: "Goldtech",
@@ -240,11 +241,7 @@ export const servicos: Servico[] = [
 // Catálogo de equipamentos (ainda fora do menu). Resumos provisórios.
 // O slug vira a URL do equipamento: /<slug> e /<slug>/qrcode
 export const equipamentos: Equipamento[] = [
-  {
-    slug: "alpha",
-    nome: "Alpha",
-    resumo: "Linha Alpha de elevadores Goldtech. Especificações técnicas em breve.",
-  },
+  alpha,
   {
     slug: "omega",
     nome: "Omega",

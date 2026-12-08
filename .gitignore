@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# materiais-fonte dos equipamentos (PDFs e visualizadores originais, pesados)
+/materiais/
