@@ -22,13 +22,14 @@ export function DialogoRealidadeAumentada({
   aberto,
   aoMudar,
   modo,
-  nome,
+  nomeComArtigo,
   url,
 }: {
   aberto: boolean
   aoMudar: (aberto: boolean) => void
   modo: ModoDialogoRA
-  nome: string
+  /** Ex.: "a Alpha", "o Omega". */
+  nomeComArtigo: string
   /** Endereço codificado no QR (modo "qr"). */
   url: string
 }) {
@@ -63,7 +64,7 @@ export function DialogoRealidadeAumentada({
 
           <p className="text-xs tracking-[0.14em] text-quiet uppercase">Realidade aumentada</p>
           <Dialog.Title className="mt-3 pr-8 text-2xl leading-tight font-medium tracking-tight">
-            {modo === "qr" ? `Veja a ${nome} no seu ambiente` : "Seu aparelho não abriu a realidade aumentada"}
+            {modo === "qr" ? `Veja ${nomeComArtigo} no seu ambiente` : "Seu aparelho não abriu a realidade aumentada"}
           </Dialog.Title>
 
           {modo === "qr" ? (
@@ -76,7 +77,7 @@ export function DialogoRealidadeAumentada({
                 {qr?.url === url ? (
                   <div
                     role="img"
-                    aria-label={`QR Code para abrir a ${nome} em realidade aumentada no celular`}
+                    aria-label={`QR Code para abrir ${nomeComArtigo} em realidade aumentada no celular`}
                     className="size-full [&>svg]:size-full"
                     dangerouslySetInnerHTML={{ __html: qr.svg }}
                   />
@@ -104,7 +105,7 @@ export function DialogoRealidadeAumentada({
             <>
               <Dialog.Description className="mt-3 text-sm leading-[22px] text-quiet">
                 Este navegador ou aparelho não oferece realidade aumentada. Tente abrir esta página no
-                Chrome (Android) ou no Safari (iPhone). Enquanto isso, você pode explorar a {nome} no
+                Chrome (Android) ou no Safari (iPhone). Enquanto isso, você pode explorar {nomeComArtigo} no
                 visualizador 3D.
               </Dialog.Description>
               <p className="mt-6 text-xs leading-5 text-quiet">{compatibilidade}</p>

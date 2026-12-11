@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ModelViewerElement } from "@google/model-viewer"
-import { Minus, Plus, RotateCcw, ScanLine } from "lucide-react"
-import type { Modelo3D } from "@/types/site"
+import { Minus, Pause, Play, Plus, RotateCcw, ScanLine } from "lucide-react"
+import type { AcaoAnimacao3D, Animacao3D, Equipamento, Modelo3D, TrechoAnimacao3D } from "@/types/site"
 import { cn } from "@/lib/utils"
+import { comArtigo } from "@/lib/equipamentos"
 import {
   DialogoRealidadeAumentada,
   urlRealidadeAumentada,
@@ -13,11 +14,71 @@ import {
 
 type Estado = "aguardando" | "carregando" | "pronto" | "erro"
 
-// Limites e passos de zoom do visualizador original.
+// Padrões do visualizador original do Alpha (cada modelo pode trocar em Modelo3D).
 const RAIO_MINIMO = 0.78
 const RAIO_MAXIMO = 4.4
+const PROPORCAO = 0.78
 const ZOOM_APROXIMAR = 0.86
 const ZOOM_AFASTAR = 1.16
+
+// Movimento (abrir/recolher), como nos visualizadores originais.
+const TEMPO_PERCURSO_S = 2.4
+const DURACAO_MINIMA_MS = 90
+const PAUSA_CICLO_MS = 650
+/** Folga para comparar porcentagens (posição "exatamente" numa parada). */
+const TOLERANCIA = 0.001
+
+type Estados = NonNullable<Animacao3D["estados"]>
+
+/** Botões e etiquetas da animação; a forma simples vira dois botões (0% e 100%). */
+function normalizarAnimacao(animacao: Animacao3D): { acoes: AcaoAnimacao3D[]; estados: Estados } {
+  return {
+    acoes: animacao.acoes ?? [
+      { rotulo: animacao.abrir ?? "Abrir", destinos: [{ de: 0, ate: 1, para: 0 }] },
+      { rotulo: animacao.recolher ?? "Recolher", destinos: [{ de: 0, ate: 1, para: 1 }] },
+    ],
+    estados: animacao.estados ?? {
+      pontos: [
+        { em: 0, texto: animacao.estadoInicio ?? animacao.inicio },
+        { em: 1, texto: animacao.estadoFim ?? animacao.fim },
+      ],
+      trechos: [{ texto: animacao.estadoMeio ?? animacao.rotulo, valor: "porcentagem" }],
+    },
+  }
+}
+
+/** Destino do botão na posição atual, ou null se o botão não vale ali. */
+function destinoDaAcao(acao: AcaoAnimacao3D, posicao: number) {
+  const destino = acao.destinos.find(
+    (item) => posicao >= item.de - TOLERANCIA && posicao <= item.ate + TOLERANCIA,
+  )
+  return destino ? destino.para : null
+}
+
+function suavizar(x: number) {
+  return x * x * (3 - 2 * x)
+}
+
+function valorDoTrecho(trecho: TrechoAnimacao3D, local: number) {
+  if (!trecho.valor) return ""
+  if (trecho.valor === "porcentagem") return ` · ${Math.round(local * 100)}%`
+  const fator = trecho.valor.suave ? suavizar(local) : local
+  return ` · ${Math.round(fator * trecho.valor.ate)} ${trecho.valor.unidade}`
+}
+
+/** Etiqueta de estado: o texto da parada, ou do trecho em que a posição está. */
+function descreverPosicao({ pontos, trechos }: Estados, posicao: number) {
+  const ponto = pontos.find((item) => Math.abs(item.em - posicao) < TOLERANCIA)
+  if (ponto) return ponto.texto
+  let indice = 0
+  while (indice < pontos.length - 2 && posicao > pontos[indice + 1].em) indice++
+  const trecho = trechos[indice]
+  if (!trecho) return ""
+  const de = pontos[indice].em
+  const ate = pontos[indice + 1]?.em ?? 1
+  const local = Math.min(1, Math.max(0, (posicao - de) / (ate - de || 1)))
+  return `${trecho.texto}${valorDoTrecho(trecho, local)}`
+}
 
 const botao =
   "inline-flex h-9 items-center justify-center gap-1.5 rounded-[2px] border border-ink/15 bg-white px-3 text-xs font-medium text-ink transition-colors hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
@@ -26,18 +87,23 @@ const botao =
  * Visualizador 3D do equipamento com <model-viewer>, com realidade aumentada.
  * A biblioteca (~1 MB, inclui three.js) só é baixada quando a seção se aproxima da tela.
  *
- * RA: no celular compatível abre a câmera (WebXR/Scene Viewer no Android, Quick Look no
- * iPhone, com USDZ gerado da cena atual). No computador, mostra um QR Code que abre esta
- * página no celular com ?ra=1.
+ * - Trilho: troca o GLB (`src` ↔ `srcTrilho`) e, se houver, o alvo da câmera.
+ * - Movimento (`animacao`): a animação do GLB fica pausada e é posicionada pela
+ *   porcentagem (0 = aberto, 1 = recolhido); os botões e o ciclo animam essa porcentagem.
+ * - RA: no celular compatível abre a câmera (WebXR/Scene Viewer no Android, Quick Look no
+ *   iPhone, com USDZ gerado da cena atual, inclusive cor e pose). No computador, mostra um
+ *   QR Code que abre esta página no celular com ?ra=1.
  */
 export function Visualizador3D({
   modelo,
   nome,
+  artigo,
   slug,
   urlSite,
 }: {
   modelo: Modelo3D
   nome: string
+  artigo?: Equipamento["artigo"]
   slug: string
   /** Endereço público do site, usado no QR quando a página está em localhost. */
   urlSite: string
@@ -48,9 +114,24 @@ export function Visualizador3D({
   const [trilho, setTrilho] = useState(false)
   const [giro, setGiro] = useState(false)
   const [cor, setCor] = useState(modelo.cores?.[0]?.id)
+  const nomeComArtigo = comArtigo({ nome, artigo })
+
+  const raioMinimo = modelo.raioMinimo ?? RAIO_MINIMO
+  const raioMaximo = modelo.raioMaximo ?? RAIO_MAXIMO
+  const animacao = modelo.animacao
+  const movimento = animacao ? normalizarAnimacao(animacao) : null
+  const tempoPercursoMs = (animacao?.tempoPercurso ?? TEMPO_PERCURSO_S) * 1000
 
   // Cor atual para o listener de "load" (reaplicada quando o modelo é trocado).
   const corAtual = useRef(cor)
+
+  // Movimento: porcentagem atual (ref para o loop, estado para a interface).
+  const [progresso, setProgresso] = useState(animacao?.inicial ?? 0)
+  const progressoAtual = useRef(animacao?.inicial ?? 0)
+  const [ciclo, setCiclo] = useState(false)
+  const cicloAtivo = useRef(false)
+  const quadro = useRef<number | null>(null)
+  const esperaCiclo = useRef<number | null>(null)
 
   // Realidade aumentada
   const [dialogo, setDialogo] = useState<{ aberto: boolean; modo: ModoDialogoRA; url: string }>({
@@ -95,17 +176,28 @@ export function Visualizador3D({
     }
   }, [])
 
-  /** Compensa telas estreitas (celular em pé), como o visualizador original. */
-  const fatorTela = useCallback(() => {
-    const caixa = viewer.current?.getBoundingClientRect()
-    if (!caixa || !caixa.height) return 1
-    return Math.max(1, 0.78 / (caixa.width / caixa.height))
-  }, [])
+  /** Compensa telas estreitas (celular em pé), como os visualizadores originais. */
+  const fatorTela = useCallback(
+    (comTrilho: boolean) => {
+      const caixa = viewer.current?.getBoundingClientRect()
+      if (!caixa || !caixa.height) return 1
+      const proporcao = comTrilho
+        ? (modelo.proporcaoTrilho ?? modelo.proporcao ?? PROPORCAO)
+        : (modelo.proporcao ?? PROPORCAO)
+      return Math.max(1, proporcao / (caixa.width / caixa.height))
+    },
+    [modelo.proporcao, modelo.proporcaoTrilho],
+  )
 
   const raioBase = useCallback(
     (comTrilho: boolean) =>
-      (comTrilho ? (modelo.raioTrilho ?? modelo.raio) : modelo.raio) * fatorTela(),
+      (comTrilho ? (modelo.raioTrilho ?? modelo.raio) : modelo.raio) * fatorTela(comTrilho),
     [modelo.raio, modelo.raioTrilho, fatorTela],
+  )
+
+  const alvoCamera = useCallback(
+    (comTrilho: boolean) => (comTrilho ? (modelo.alvoTrilho ?? modelo.alvo) : modelo.alvo),
+    [modelo.alvo, modelo.alvoTrilho],
   )
 
   const aplicarCor = useCallback(
@@ -120,6 +212,80 @@ export function Visualizador3D({
     [modelo.cores, modelo.materialTingivel],
   )
 
+  /** Posiciona a animação do GLB na porcentagem dada (0 = início, 1 = fim). */
+  const aplicarPose = useCallback(
+    (valor: number) => {
+      const mv = viewer.current
+      if (!mv || !animacao || !mv.loaded) return
+      // Fica um pouco antes do fim exato para o three.js não voltar ao primeiro quadro.
+      mv.currentTime = Math.min(valor * animacao.duracao, animacao.duracao - 0.0001)
+    },
+    [animacao],
+  )
+
+  const definirProgresso = useCallback(
+    (valor: number) => {
+      const limitado = Math.min(1, Math.max(0, valor))
+      progressoAtual.current = limitado
+      setProgresso(limitado)
+      aplicarPose(limitado)
+    },
+    [aplicarPose],
+  )
+
+  const pararMovimento = useCallback(() => {
+    if (quadro.current !== null) cancelAnimationFrame(quadro.current)
+    if (esperaCiclo.current !== null) window.clearTimeout(esperaCiclo.current)
+    quadro.current = null
+    esperaCiclo.current = null
+  }, [])
+
+  /** Anima a porcentagem até `alvo`; no ciclo, volta sozinho após uma pausa. */
+  const moverPara = useCallback(
+    function mover(alvo: number) {
+      pararMovimento()
+      const inicio = progressoAtual.current
+      const duracao = Math.max(DURACAO_MINIMA_MS, tempoPercursoMs * Math.abs(alvo - inicio))
+      const comeco = performance.now()
+      const passo = (agora: number) => {
+        const t = Math.min(1, Math.max(0, (agora - comeco) / duracao))
+        definirProgresso(inicio + (alvo - inicio) * t)
+        if (t < 1) {
+          quadro.current = requestAnimationFrame(passo)
+          return
+        }
+        quadro.current = null
+        if (cicloAtivo.current) {
+          esperaCiclo.current = window.setTimeout(
+            () => mover(alvo > 0.5 ? 0 : 1),
+            PAUSA_CICLO_MS,
+          )
+        }
+      }
+      quadro.current = requestAnimationFrame(passo)
+    },
+    [definirProgresso, pararMovimento, tempoPercursoMs],
+  )
+
+  function encerrarCiclo() {
+    cicloAtivo.current = false
+    setCiclo(false)
+    pararMovimento()
+  }
+
+  function alternarCiclo() {
+    if (cicloAtivo.current) {
+      encerrarCiclo()
+      return
+    }
+    cicloAtivo.current = true
+    setCiclo(true)
+    moverPara(progressoAtual.current > 0.5 ? 0 : 1)
+  }
+
+  // Cancela o movimento ao sair da página.
+  useEffect(() => pararMovimento, [pararMovimento])
+
   // Posição-objetivo da câmera definida pelos botões. A câmera leva alguns quadros
   // para chegar lá; sem isso, cliques seguidos (zoom, vista, trilho) leriam a posição
   // ainda em transição e não se somariam. Some quando o usuário arrasta a câmera.
@@ -132,13 +298,16 @@ export function Visualizador3D({
     return { angulos: `${orbita.theta}rad ${orbita.phi}rad`, raio: orbita.radius }
   }, [])
 
-  const posicionar = useCallback((angulos: string, raio: number) => {
-    const mv = viewer.current
-    if (!mv) return
-    const limitado = Math.min(RAIO_MAXIMO, Math.max(RAIO_MINIMO, raio))
-    objetivo.current = { angulos, raio: limitado }
-    mv.cameraOrbit = `${angulos} ${limitado.toFixed(3)}m`
-  }, [])
+  const posicionar = useCallback(
+    (angulos: string, raio: number) => {
+      const mv = viewer.current
+      if (!mv) return
+      const limitado = Math.min(raioMaximo, Math.max(raioMinimo, raio))
+      objetivo.current = { angulos, raio: limitado }
+      mv.cameraOrbit = `${angulos} ${limitado.toFixed(3)}m`
+    },
+    [raioMinimo, raioMaximo],
+  )
 
   // Eventos do <model-viewer>: fim do carregamento (inclusive na troca de modelo) e erro.
   useEffect(() => {
@@ -148,6 +317,12 @@ export function Visualizador3D({
     function aoCarregar() {
       setEstado("pronto")
       aplicarCor(corAtual.current)
+      if (animacao && viewer.current) {
+        // Cria a ação da animação e a deixa parada na porcentagem atual.
+        viewer.current.play()
+        viewer.current.pause()
+        aplicarPose(progressoAtual.current)
+      }
       if (primeiraCarga) {
         primeiraCarga = false
         posicionar(modelo.orbitaPadrao, raioBase(false))
@@ -176,7 +351,7 @@ export function Visualizador3D({
       mv.removeEventListener("camera-change", aoMoverCamera)
       mv.removeEventListener("ar-status", aoMudarRA)
     }
-  }, [aplicarCor, posicionar, raioBase, modelo.orbitaPadrao])
+  }, [aplicarCor, aplicarPose, animacao, posicionar, raioBase, modelo.orbitaPadrao])
 
   function zoom(multiplicador: number) {
     const orbita = orbitaAtual()
@@ -192,7 +367,10 @@ export function Visualizador3D({
   }
 
   function restaurar() {
-    viewer.current?.resetTurntableRotation(0)
+    const mv = viewer.current
+    if (!mv) return
+    mv.resetTurntableRotation(0)
+    mv.cameraTarget = alvoCamera(trilho)
     posicionar(modelo.orbitaPadrao, raioBase(trilho))
   }
 
@@ -200,6 +378,8 @@ export function Visualizador3D({
     const proximo = !trilho
     setTrilho(proximo)
     setEstado("carregando")
+    const mv = viewer.current
+    if (mv) mv.cameraTarget = alvoCamera(proximo)
     const orbita = orbitaAtual()
     if (orbita) posicionar(orbita.angulos, raioBase(proximo))
   }
@@ -207,7 +387,7 @@ export function Visualizador3D({
   async function abrirRA() {
     const mv = viewer.current
     if (!mv) return
-    // Com o giro automático ligado, a cadeira apareceria torta no ambiente.
+    // Com o giro automático ligado, o equipamento apareceria torto no ambiente.
     mv.resetTurntableRotation(0)
     if (mv.canActivateAR) {
       setErroRA(false)
@@ -234,6 +414,9 @@ export function Visualizador3D({
 
   const src = trilho && modelo.srcTrilho ? modelo.srcTrilho : modelo.src
   const desabilitado = estado !== "pronto"
+  const rotulosTrilho = modelo.rotulosTrilho ?? { mostrar: "Mostrar trilho", ocultar: "Ocultar trilho" }
+  const porcentagem = Math.round(progresso * 100)
+  const descricaoEstado = movimento ? descreverPosicao(movimento.estados, progresso) : ""
 
   return (
     <div>
@@ -256,8 +439,9 @@ export function Visualizador3D({
           field-of-view="39deg"
           min-field-of-view="39deg"
           max-field-of-view="39deg"
-          min-camera-orbit={`auto 7deg ${RAIO_MINIMO}m`}
-          max-camera-orbit={`auto 120deg ${RAIO_MAXIMO}m`}
+          min-camera-orbit={`auto 7deg ${raioMinimo}m`}
+          max-camera-orbit={`auto 120deg ${raioMaximo}m`}
+          animation-name={animacao?.nome}
           auto-rotate={giro}
           auto-rotate-delay={0}
           rotation-per-second="22deg"
@@ -315,6 +499,15 @@ export function Visualizador3D({
           </button>
         </div>
 
+        {animacao && estado === "pronto" ? (
+          <p
+            aria-live="polite"
+            className="pointer-events-none absolute top-15 left-3 bg-white/90 px-3 py-1.5 text-xs font-medium text-ink tabular-nums min-[900px]:top-3"
+          >
+            {descricaoEstado}
+          </p>
+        ) : null}
+
         <p className="pointer-events-none absolute bottom-3 left-3 hidden bg-white/80 px-3 py-2 text-xs text-quiet sm:block">
           Arraste para girar · Scroll ou pinça para ampliar
         </p>
@@ -336,7 +529,7 @@ export function Visualizador3D({
       {vindoDoQr ? (
         <p role="status" className="mt-3 border-l-2 border-gold bg-mist px-4 py-3 text-sm text-ink">
           Tudo pronto: toque em <strong className="font-medium">Ver no seu ambiente</strong> para
-          posicionar a {nome} no seu espaço.
+          posicionar {nomeComArtigo} no seu espaço.
         </p>
       ) : null}
 
@@ -345,6 +538,63 @@ export function Visualizador3D({
           Não foi possível abrir a realidade aumentada neste aparelho. Você pode continuar explorando
           o modelo em 3D.
         </p>
+      ) : null}
+
+      {animacao && movimento ? (
+        <div className="mt-4 border border-ink/10 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs tracking-[0.14em] text-quiet uppercase">{animacao.rotulo}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {movimento.acoes.map((acao) => {
+                const destino = destinoDaAcao(acao, progresso)
+                return (
+                  <button
+                    key={acao.rotulo}
+                    type="button"
+                    className={botao}
+                    aria-pressed={destino !== null && Math.abs(destino - progresso) < TOLERANCIA}
+                    disabled={desabilitado || destino === null}
+                    onClick={() => {
+                      const alvo = destinoDaAcao(acao, progressoAtual.current)
+                      if (alvo === null) return
+                      encerrarCiclo()
+                      moverPara(alvo)
+                    }}
+                  >
+                    {acao.rotulo}
+                  </button>
+                )
+              })}
+              <button type="button" className={botao} disabled={desabilitado} onClick={alternarCiclo}>
+                {ciclo ? (
+                  <Pause aria-hidden className="size-3.5" />
+                ) : (
+                  <Play aria-hidden className="size-3.5" />
+                )}
+                {ciclo ? "Parar ciclo" : "Demonstrar ciclo"}
+              </button>
+            </div>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={porcentagem}
+            disabled={desabilitado}
+            aria-label={`${animacao.rotulo}: de ${animacao.inicio.toLowerCase()} a ${animacao.fim.toLowerCase()}`}
+            aria-valuetext={descricaoEstado}
+            onChange={(event) => {
+              encerrarCiclo()
+              definirProgresso(Number(event.target.value) / 100)
+            }}
+            className="mt-4 h-2 w-full cursor-pointer accent-ink disabled:cursor-default disabled:opacity-50"
+          />
+          <div className="mt-1.5 flex justify-between text-xs text-quiet">
+            <span>{animacao.inicio}</span>
+            <span>{animacao.fim}</span>
+          </div>
+        </div>
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
@@ -383,7 +633,7 @@ export function Visualizador3D({
               disabled={desabilitado}
               onClick={alternarTrilho}
             >
-              {trilho ? "Ocultar trilho" : "Mostrar trilho"}
+              {trilho ? rotulosTrilho.ocultar : rotulosTrilho.mostrar}
             </button>
           ) : null}
           <button
@@ -424,7 +674,7 @@ export function Visualizador3D({
         aberto={dialogo.aberto}
         aoMudar={(aberto) => setDialogo((atual) => ({ ...atual, aberto }))}
         modo={dialogo.modo}
-        nome={nome}
+        nomeComArtigo={nomeComArtigo}
         url={dialogo.url}
       />
     </div>

@@ -24,6 +24,12 @@ import type {
   ContatoConteudo,
 } from "@/types/site"
 import { alpha } from "@/content/equipamentos/alpha"
+import { omega } from "@/content/equipamentos/omega"
+import { stratos } from "@/content/equipamentos/stratos"
+import { delta } from "@/content/equipamentos/delta"
+import { essential } from "@/content/equipamentos/essential"
+import { ac08 } from "@/content/equipamentos/ac08"
+import { ac02 } from "@/content/equipamentos/ac02"
 
 export const siteConfig: SiteConfig = {
   nome: "Goldtech",
@@ -55,6 +61,8 @@ export const menu: NavLink[] = [
   { id: "inicio", label: "Início", href: "/#inicio" },
   { id: "gold-tech", label: "Goldtech", href: "/#gold-tech" },
   { id: "servicos", label: "Serviços", href: "/#servicos" },
+  // Sem id: é uma página própria, não uma seção da home.
+  { label: "Catálogo", href: "/catalogo" },
   { id: "diferenciais", label: "Diferenciais", href: "/#diferenciais" },
   { id: "clientes", label: "Clientes", href: "/#clientes" },
   { id: "conteudo", label: "Conteúdo", href: "/#conteudo" },
@@ -238,45 +246,28 @@ export const servicos: Servico[] = [
   },
 ]
 
-// Catálogo de equipamentos (ainda fora do menu). Resumos provisórios.
+// Catálogo de equipamentos (/catalogo, no menu).
 // O slug vira a URL do equipamento: /<slug> e /<slug>/qrcode
 export const equipamentos: Equipamento[] = [
   alpha,
-  {
-    slug: "omega",
-    nome: "Omega",
-    resumo: "Linha Omega de elevadores Goldtech. Especificações técnicas em breve.",
-  },
-  {
-    slug: "stratos",
-    nome: "Stratos",
-    resumo: "Linha Stratos de elevadores Goldtech. Especificações técnicas em breve.",
-  },
-  {
-    slug: "delta",
-    nome: "Delta",
-    resumo: "Linha Delta de elevadores Goldtech. Especificações técnicas em breve.",
-  },
-  {
-    slug: "essential",
-    nome: "Essential",
-    resumo: "Linha Essential de elevadores Goldtech. Especificações técnicas em breve.",
-  },
-  {
-    slug: "ac08-hidraulica-cabinada",
-    nome: "AC08 Hidráulica Cabinada",
-    resumo: "Plataforma hidráulica cabinada AC08. Especificações técnicas em breve.",
-  },
-  {
-    slug: "ac02-lamina-tecnica",
-    nome: "AC02 Lâmina técnica",
-    resumo: "AC02 em lâmina técnica. Especificações técnicas em breve.",
-  },
-  {
-    slug: "ac02-lamina-comercial",
-    nome: "AC02 Lâmina comercial",
-    resumo: "AC02 em lâmina comercial. Especificações técnicas em breve.",
-  },
+  omega,
+  stratos,
+  delta,
+  essential,
+  ac08,
+  // A lâmina técnica e a comercial viraram um livreto só: /ac02-lamina-comercial
+  // redireciona para esta página (next.config.ts).
+  ac02,
+]
+
+// Guia de escolha do catálogo: situação do local -> equipamentos indicados nos livretos.
+// Ao incluir um equipamento novo, acrescente o slug dele aqui também.
+export const guiaEquipamentos: { situacao: string; slugs: string[] }[] = [
+  { situacao: "Escada reta", slugs: ["essential", "delta", "stratos"] },
+  { situacao: "Escada curva", slugs: ["alpha", "stratos"] },
+  { situacao: "Escada muito estreita", slugs: ["omega"] },
+  { situacao: "Desnível de até 2 metros", slugs: ["ac02-lamina-tecnica"] },
+  { situacao: "Percurso de até 4 metros, com cabina", slugs: ["ac08-hidraulica-cabinada"] },
 ]
 
 /** Busca um equipamento ignorando maiúsculas/minúsculas (ex.: "/Alpha"). */

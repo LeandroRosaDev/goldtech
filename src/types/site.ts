@@ -137,6 +137,8 @@ export type Servico = {
 export type EquipamentoImagem = {
   src: string
   alt: string
+  /** "conter": mostra a foto inteira (para fotos fora do 4:3, ex.: verticais). Padrão: cobrir. */
+  ajuste?: "conter"
 }
 
 export type TituloTexto = {
@@ -170,11 +172,84 @@ export type Modelo3D = {
   /** Distância da câmera em metros, sem e com trilho. */
   raio: number
   raioTrilho?: number
+  /** Alvo da câmera com o trilho visível (padrão: o mesmo `alvo`). */
+  alvoTrilho?: string
+  /**
+   * Largura/altura mínima de tela que cabe o modelo sem afastar a câmera (padrão .78).
+   * Em telas mais estreitas (celular em pé) o raio é aumentado na mesma proporção.
+   */
+  proporcao?: number
+  proporcaoTrilho?: number
+  /** Limites do zoom em metros (padrão 0,78 a 4,4). */
+  raioMinimo?: number
+  raioMaximo?: number
+  /** Textos do botão do trilho (padrão "Mostrar trilho" / "Ocultar trilho"). */
+  rotulosTrilho?: { mostrar: string; ocultar: string }
   vistas: Vista3D[]
-  /** Material do GLB que recebe as cores (estofado). */
+  /** Material do GLB que recebe as cores (estofado, carenagem…). */
   materialTingivel?: string
   rotuloCores?: string
   cores?: Cor3D[]
+  /** Movimento do equipamento (ex.: abrir e recolher a plataforma), controlado pelo site. */
+  animacao?: Animacao3D
+}
+
+/**
+ * Animação do GLB tocada por porcentagem: 0 = início (ex.: aberto), 1 = fim (ex.: recolhido).
+ *
+ * Forma simples (dois botões, 0% e 100%): `abrir`/`recolher` e `estadoInicio`/`estadoMeio`/`estadoFim`.
+ * Forma com paradas (ex.: AC02, que desce, sobe e abre a portinhola do piso em que está):
+ * `acoes` e `estados`.
+ */
+export type Animacao3D = {
+  /** Nome da animação dentro do GLB. */
+  nome: string
+  /** Duração da animação no GLB, em segundos. */
+  duracao: number
+  /** Título do grupo de controles, ex.: "Movimento retrátil". */
+  rotulo: string
+  /** Pontas do controle deslizante, ex.: "Aberto" / "Recolhido". */
+  inicio: string
+  fim: string
+  /** Porcentagem em que o modelo começa (padrão 0). */
+  inicial?: number
+  /** Segundos para ir de 0 a 100% nos botões e no ciclo (padrão 2,4). */
+  tempoPercurso?: number
+  /** Forma simples: botões, ex.: "Abrir plataforma" (vai a 0%) / "Recolher plataforma" (vai a 100%). */
+  abrir?: string
+  recolher?: string
+  /** Forma simples: etiqueta de estado sobre o modelo. */
+  estadoInicio?: string
+  /** Seguido da porcentagem: "Recolhimento · 40%". */
+  estadoMeio?: string
+  estadoFim?: string
+  /** Forma com paradas: botões cujo destino depende da posição atual. */
+  acoes?: AcaoAnimacao3D[]
+  /** Forma com paradas: etiquetas nas paradas e nos trechos entre elas. */
+  estados?: {
+    /** Em ordem crescente de `em`. */
+    pontos: { em: number; texto: string }[]
+    /** Um a menos que `pontos`: o trecho i fica entre os pontos i e i + 1. */
+    trechos: TrechoAnimacao3D[]
+  }
+}
+
+export type AcaoAnimacao3D = {
+  rotulo: string
+  /**
+   * Para onde o botão leva, conforme a posição atual: o primeiro destino cuja faixa
+   * [de, ate] contém a posição vale. Fora de todas as faixas o botão fica desativado.
+   */
+  destinos: { de: number; ate: number; para: number }[]
+}
+
+export type TrechoAnimacao3D = {
+  texto: string
+  /**
+   * Valor após o texto: "porcentagem" ("Recolhimento · 40%") ou uma medida proporcional
+   * ao trecho ("Em trânsito · 60 cm"); `suave` segue a aceleração suave da animação.
+   */
+  valor?: "porcentagem" | { ate: number; unidade: string; suave?: boolean }
 }
 
 export type LinhaEquipamento = {
@@ -188,6 +263,8 @@ export type LinhaEquipamento = {
 export type Equipamento = {
   slug: string
   nome: string
+  /** Artigo usado nos textos: "a Alpha" (cadeira), "o Omega" (elevador). Padrão "a". */
+  artigo?: "a" | "o"
   resumo: string
   /** Ex.: "Cadeira elevatória para escadas curvas". */
   categoria?: string
@@ -199,7 +276,12 @@ export type Equipamento = {
   linhas?: LinhaEquipamento[]
   motivos?: { titulo: string; paragrafos: string[] }[]
   funcoes?: string[]
+  /** Rótulo e título da seção de funções (padrão "Funções" / "Todos os detalhes essenciais."). */
+  funcoesRotulo?: string
+  funcoesTitulo?: string
   especificacoes?: { rotulo: string; valor: string }[]
+  /** Opções e acessórios disponíveis. */
+  opcionais?: string[]
   trilhos?: {
     titulo: string
     texto: string
@@ -209,6 +291,8 @@ export type Equipamento = {
   versaoExterna?: { titulo: string; texto: string; itens: string[]; imagem?: EquipamentoImagem }
   /** PDF do livreto (versão comprimida). */
   livreto?: string
+  /** Título da chamada final (padrão: "<O/A nome> sob medida para a sua escada."). */
+  chamadaFinal?: string
   modelo3d?: Modelo3D
 }
 

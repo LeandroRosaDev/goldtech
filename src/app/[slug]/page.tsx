@@ -12,6 +12,8 @@ import { Reveal } from "@/components/motion/Reveal"
 import { ButtonLink } from "@/components/ui/button-link"
 import { Galeria } from "@/components/equipamentos/Galeria"
 import { Visualizador3D } from "@/components/equipamentos/Visualizador3D"
+import { comArtigo } from "@/lib/equipamentos"
+import { cn } from "@/lib/utils"
 
 // Página individual de equipamento na raiz: /alpha, /omega...
 // Pastas estáticas (/sobre, /contato, /catalogo...) têm prioridade sobre esta rota.
@@ -40,7 +42,9 @@ export async function generateMetadata({
     title: equipamento.categoria ? `${equipamento.nome} — ${equipamento.categoria}` : equipamento.nome,
     description: equipamento.resumo,
     robots: { index: false, follow: false },
-    openGraph: capa ? { images: [{ url: capa.src, alt: capa.alt }] } : undefined,
+    openGraph: capa
+      ? { images: [{ url: new URL(capa.src, siteConfig.url).toString(), alt: capa.alt }] }
+      : undefined,
   }
 }
 
@@ -122,12 +126,17 @@ function PaginaCompleta({ equipamento }: { equipamento: Equipamento }) {
     modelo3d,
     motivos,
     funcoes,
+    funcoesRotulo,
+    funcoesTitulo,
     especificacoes,
+    opcionais,
+    artigo,
     trilhos,
     versaoExterna,
     livreto,
     slug,
   } = equipamento
+  const nomeComArtigo = comArtigo(equipamento)
 
   return (
     <>
@@ -213,9 +222,15 @@ function PaginaCompleta({ equipamento }: { equipamento: Equipamento }) {
       {modelo3d ? (
         <section id="visualizador-3d" className="bg-white">
           <Container className={sectionPad}>
-            <Cabecalho rotulo="Visualização 3D" titulo={`Explore a ${nome} de todos os ângulos.`} />
+            <Cabecalho rotulo="Visualização 3D" titulo={`Explore ${nomeComArtigo} de todos os ângulos.`} />
             <div className="mt-10">
-              <Visualizador3D modelo={modelo3d} nome={nome} slug={slug} urlSite={siteConfig.url} />
+              <Visualizador3D
+                modelo={modelo3d}
+                nome={nome}
+                artigo={artigo}
+                slug={slug}
+                urlSite={siteConfig.url}
+              />
             </div>
           </Container>
         </section>
@@ -226,7 +241,7 @@ function PaginaCompleta({ equipamento }: { equipamento: Equipamento }) {
         <section className="bg-mist">
           <Container className={sectionPad}>
             <Reveal>
-              <Cabecalho rotulo={`${motivos.length} motivos`} titulo={`Por que escolher a ${nome}.`} />
+              <Cabecalho rotulo={`${motivos.length} motivos`} titulo={`Por que escolher ${nomeComArtigo}.`} />
               <ol className="mt-12 grid gap-px border border-ink/10 bg-ink/10 md:grid-cols-2">
                 {motivos.map((motivo, posicao) => (
                   <li key={motivo.titulo} className="bg-white p-8 min-[1200px]:p-10">
@@ -255,7 +270,11 @@ function PaginaCompleta({ equipamento }: { equipamento: Equipamento }) {
               <div className="grid gap-14 min-[1200px]:grid-cols-2 min-[1200px]:gap-16">
                 {funcoes?.length ? (
                   <div>
-                    <Cabecalho rotulo="Funções" titulo="Todos os detalhes essenciais." inverse />
+                    <Cabecalho
+                      rotulo={funcoesRotulo ?? "Funções"}
+                      titulo={funcoesTitulo ?? "Todos os detalhes essenciais."}
+                      inverse
+                    />
                     <ul className="mt-10 space-y-4">
                       {funcoes.map((funcao) => (
                         <li key={funcao} className="flex gap-3 text-sm leading-[22px] text-inverse/80">
@@ -267,9 +286,15 @@ function PaginaCompleta({ equipamento }: { equipamento: Equipamento }) {
                   </div>
                 ) : null}
                 {especificacoes?.length ? (
-                  <div>
+                  // Sem funções, título e tabela ocupam as duas colunas (contents).
+                  <div className={funcoes?.length ? undefined : "contents"}>
                     <Cabecalho rotulo="Especificações técnicas" titulo="Ficha técnica." inverse />
-                    <dl className="mt-10 border-t border-white/15">
+                    <dl
+                      className={cn(
+                        "mt-10 border-t border-white/15",
+                        !funcoes?.length && "min-[1200px]:mt-0",
+                      )}
+                    >
                       {especificacoes.map((item) => (
                         <div
                           key={item.rotulo}
@@ -283,6 +308,25 @@ function PaginaCompleta({ equipamento }: { equipamento: Equipamento }) {
                   </div>
                 ) : null}
               </div>
+            </Reveal>
+          </Container>
+        </section>
+      ) : null}
+
+      {/* Opcionais */}
+      {opcionais?.length ? (
+        <section className="bg-white">
+          <Container className={sectionPad}>
+            <Reveal>
+              <Cabecalho rotulo="Opcionais" titulo={`Configure ${nomeComArtigo} para o seu espaço.`} />
+              <ul className="mt-12 grid gap-px border border-ink/10 bg-ink/10 sm:grid-cols-2 min-[1200px]:grid-cols-4">
+                {opcionais.map((opcional, posicao) => (
+                  <li key={opcional} className="bg-white p-6">
+                    <span className="text-xs text-quiet tabular-nums">{String(posicao + 1).padStart(2, "0")}</span>
+                    <p className="mt-3 text-sm leading-[22px] text-ink">{opcional}</p>
+                  </li>
+                ))}
+              </ul>
             </Reveal>
           </Container>
         </section>
@@ -362,7 +406,10 @@ function PaginaCompleta({ equipamento }: { equipamento: Equipamento }) {
       {/* Chamada final */}
       <Container className={sectionPad}>
         <div className="max-w-[760px]">
-          <SectionTitle>{`A ${nome} sob medida para a sua escada.`}</SectionTitle>
+          <SectionTitle>
+            {equipamento.chamadaFinal ??
+              `${comArtigo(equipamento, { maiuscula: true })} sob medida para a sua escada.`}
+          </SectionTitle>
           <p className="mt-6 text-base leading-[26px] text-quiet">
             Fale com a equipe Goldtech para avaliar o local, escolher o acabamento e receber o
             orçamento.

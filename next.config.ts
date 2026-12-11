@@ -4,6 +4,18 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [75, 90],
   },
+  async redirects() {
+    return [
+      {
+        // O AC02 tinha duas entradas (lâmina técnica e comercial); hoje é uma página só.
+        // Mantém funcionando links e QR Codes já gerados para o endereço antigo.
+        // Temporário (307): se a lâmina comercial voltar a ter página própria, basta remover.
+        source: "/ac02-lamina-comercial/:resto*",
+        destination: "/ac02-lamina-tecnica/:resto*",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

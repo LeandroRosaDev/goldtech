@@ -58,11 +58,12 @@ export function Header() {
         <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-6 min-[1200px]:flex" aria-label="Seções">
           {menu.map((item) => {
             const href = isHome && item.id ? `#${item.id}` : item.href
-            const active = isHome && item.id === activeId
+            const active = item.id ? isHome && item.id === activeId : pathname === item.href
             return (
               <a
-                key={item.id}
+                key={item.href}
                 href={href}
+                aria-current={!item.id && active ? "page" : undefined}
                 className={cn(
                   "relative text-sm text-inverse",
                   active && "after:absolute after:right-0 after:-bottom-1.5 after:left-0 after:h-px after:bg-white",
@@ -100,7 +101,7 @@ export function Header() {
             <nav className="flex flex-1 flex-col justify-center gap-6 px-8" aria-label="Seções">
               {menu.map((item) => (
                 <a
-                  key={item.id}
+                  key={item.href}
                   href={isHome && item.id ? `#${item.id}` : item.href}
                   onClick={() => setOpen(false)}
                   className="text-[32px] leading-none text-inverse"

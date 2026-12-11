@@ -74,7 +74,8 @@ export function Galeria({ imagens, nome }: { imagens: EquipamentoImagem[]; nome:
             fetchPriority={posicao === 0 ? "high" : undefined}
             aria-hidden={posicao !== indice}
             className={cn(
-              "object-cover transition-opacity duration-300 motion-reduce:transition-none",
+              imagem.ajuste === "conter" ? "object-contain" : "object-cover",
+              "transition-opacity duration-300 motion-reduce:transition-none",
               posicao === indice ? "opacity-100" : "opacity-0",
             )}
           />
@@ -123,7 +124,13 @@ export function Galeria({ imagens, nome }: { imagens: EquipamentoImagem[]; nome:
                   posicao === indice ? "border-ink" : "border-transparent opacity-70 hover:opacity-100",
                 )}
               >
-                <Image src={imagem.src} alt="" fill sizes="96px" className="object-cover" />
+                <Image
+                  src={imagem.src}
+                  alt=""
+                  fill
+                  sizes="96px"
+                  className={imagem.ajuste === "conter" ? "bg-mist object-contain" : "object-cover"}
+                />
               </button>
             </li>
           ))}

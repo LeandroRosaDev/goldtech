@@ -42,3 +42,6 @@ next-env.d.ts
 
 # materiais-fonte dos equipamentos (PDFs e visualizadores originais, pesados)
 /materiais/
+
+# python
+__pycache__/

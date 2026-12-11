@@ -13,8 +13,8 @@ export const alpha: Equipamento = {
     "Graças ao design estético, a Alpha adapta-se de forma ideal a qualquer ambiente: componentes de alta qualidade, operação intuitiva e conforto em cada trajeto.",
   livreto: `${base}/livreto/alpha-livreto.pdf`,
   imagens: [
-    { src: `${base}/imagens/alpha-01.webp`, alt: "Cadeira Alpha com estofado marrom estacionada ao pé da escada, vista de frente" },
     { src: `${base}/imagens/alpha-02.webp`, alt: "Cadeira Alpha com estofado amarelo ao lado de uma escada de madeira" },
+    { src: `${base}/imagens/alpha-01.webp`, alt: "Cadeira Alpha com estofado marrom estacionada ao pé da escada, vista de frente" },
     { src: `${base}/imagens/alpha-03.webp`, alt: "Cadeira Alpha com estofado verde-oliva junto à escada, em uma sala" },
     { src: `${base}/imagens/alpha-04.webp`, alt: "Detalhe dos apoios de braço, do joystick e do fecho do cinto da Alpha" },
     { src: `${base}/imagens/alpha-05.webp`, alt: "Cadeira Alpha com estofado bege, vista de frente sobre o trilho" },

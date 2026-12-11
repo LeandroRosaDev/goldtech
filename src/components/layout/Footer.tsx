@@ -170,6 +170,19 @@ export function Footer() {
             <Link href="/politica-de-privacidade#cookies">Cookies</Link>
           </div>
         </div>
+
+        {/* Subfooter: crédito de desenvolvimento */}
+        <p className="mt-6 border-t border-white/10 pt-6 text-xs text-inverse/50">
+          Site desenvolvido por{" "}
+          <a
+            href="https://vertrauem.com.br"
+            target="_blank"
+            rel="noopener"
+            className="text-inverse/80 underline-offset-4 transition-colors hover:text-inverse hover:underline"
+          >
+            Vertrauem
+          </a>
+        </p>
       </div>
     </footer>
   )

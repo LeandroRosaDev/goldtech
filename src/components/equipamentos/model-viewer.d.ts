@@ -22,6 +22,8 @@ type AtributosModelViewer = {
   "touch-action"?: "pan-y" | "pan-x" | "none"
   "disable-tap"?: boolean
   "disable-pan"?: boolean
+  "animation-name"?: string
+  autoplay?: boolean
   "auto-rotate"?: boolean
   "auto-rotate-delay"?: number | string
   "rotation-per-second"?: string
